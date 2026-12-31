@@ -9,6 +9,7 @@ import com.l0gic0l.tritomite.TritomiteApp
 import com.l0gic0l.tritomite.data.UiPrefs
 import com.l0gic0l.tritomite.engine.Wish
 import com.l0gic0l.tritomite.store.Part
+import com.l0gic0l.tritomite.work.Task
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.Job
@@ -20,7 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** A question to the model, to see that it works. */
-data class Trial(val answer: String = "", val going: Boolean = false, val trouble: String? = null, val pace: String? = null)
+data class Trial(val answer: String = "", val going: Boolean = false, val waits: Boolean = false, val trouble: String? = null, val pace: String? = null)
 
 /** How quick an answer was, in words: [first] and [whole] are the ms until its first piece and its end. */
 internal fun pace(answer: String, first: Long, whole: Long): String? {
@@ -36,6 +37,7 @@ class AppModel(private val app: TritomiteApp) : ViewModel() {
     val refused get() = app.store.refused
     val doing get() = app.desk.doing
     val guests get() = app.guests.all
+    val tasks get() = app.desk.tasks
 
     private val wanted = MutableStateFlow<List<Part>>(emptyList())
     /** What the app needs that has sent the person here. */
@@ -62,6 +64,7 @@ class AppModel(private val app: TritomiteApp) : ViewModel() {
     fun fetch(parts: List<Part>) = app.scope.launch { parts.forEach { app.store.fetch(it, wifi = prefs.value.wifiOnly) } }
     /** Over mobile data after all. */
     fun fetchNow(p: Part) = app.scope.launch { app.store.stop(p); app.store.fetch(p) }
+    fun stop(t: Task) = app.desk.stop(t)
     /** Takes the models out of the memory at once. */
     fun letGo() { app.scope.launch { app.desk.close() } }
     fun stop(p: Part) = app.scope.launch { app.store.stop(p) }
@@ -72,12 +75,12 @@ class AppModel(private val app: TritomiteApp) : ViewModel() {
 
     fun tryOut(question: String) {
         if (question.isBlank() || trying?.isActive == true) return
-        tried.value = Trial(going = true)
+        tried.value = Trial(going = true, waits = true)
         trying = viewModelScope.launch {
             val began = SystemClock.elapsedRealtime()
             var first = -1L
             try {
-                app.desk.write(Wish("Answer in one or two short sentences.", question.trim(), most = 200)) { piece -> if (first < 0) first = SystemClock.elapsedRealtime() - began; tried.update { it?.copy(answer = it.answer + piece) } }
+                app.desk.write(Wish("Answer in one or two short sentences.", question.trim(), most = 200), onTurn = { tried.update { it?.copy(waits = false) } }) { piece -> if (first < 0) first = SystemClock.elapsedRealtime() - began; tried.update { it?.copy(answer = it.answer + piece) } }
                 tried.update { it?.copy(going = false, pace = pace(it.answer, first, SystemClock.elapsedRealtime() - began)) }
             } catch (e: IOException) {
                 tried.update { it?.copy(going = false, trouble = e.message) }

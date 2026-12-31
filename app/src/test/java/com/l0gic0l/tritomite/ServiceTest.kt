@@ -120,6 +120,40 @@ class ServiceTest {
         assertEquals("the next one gets its turn", "next ", next.await().getString(Jobs.TEXT))
         assertEquals(1, app.parrot.stopped)
     }
+
+    private suspend fun until(what: String, yes: () -> Boolean) { try { withTimeout(5_000) { while (!yes()) kotlinx.coroutines.delay(5) } } catch (_: kotlinx.coroutines.TimeoutCancellationException) { fail(what) } }
+
+    /** Three apps want the model: what somebody waits for goes ahead of the background, whoever came first. */
+    @Test fun workInTheBackgroundLetsTheOthersGoAhead() = talk {
+        app.put(Part.TEXT)
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val first = launch { line.work(Jobs.WRITE, ask("wait")) }
+        until("the first begins") { app.desk.tasks.value.any { it.going } }
+        val later = launch { line.work(Jobs.WRITE, ask("later").apply { putBoolean(Jobs.LATER, true) }); order += "later" }
+        until("two are there") { app.desk.tasks.value.size == 2 }
+        val soon = launch { line.work(Jobs.WRITE, ask("soon")) { order += it.trim() } }
+        until("three are there") { app.desk.tasks.value.size == 3 }
+        assertEquals(listOf(true, false, false), app.desk.tasks.value.map { it.going })
+        first.cancelAndJoin(); soon.join(); later.join()
+        assertEquals(listOf("soon", "later"), order)
+        until("nothing is left") { app.desk.tasks.value.isEmpty() }
+    }
+
+    @Test fun aJobIsStoppedFromTritomite() = talk {
+        app.put(Part.TEXT)
+        val why = async { trouble { line.work(Jobs.WRITE, ask("wait")) } }
+        until("it begins") { app.desk.tasks.value.any { it.going } }
+        app.desk.stop(app.desk.tasks.value.single())
+        assertEquals("Stopped in Tritomite", why.await())
+        assertEquals("next ", line.work(Jobs.WRITE, ask("next")).getString(Jobs.TEXT))
+    }
+
+    @Test fun saysWhenATextIsTooLong() = talk {
+        app.put(Part.TEXT)
+        assertEquals(4096, line.refresh().room)
+        assertTrue("too long" in trouble { line.work(Jobs.WRITE, ask("word ".repeat(6_000))) })
+        assertEquals("the model was not even loaded", 0, app.parrot.loads)
+    }
 }
 
 /** Between two processes, Android hands over copies of files, and bundles without the objects in them. */

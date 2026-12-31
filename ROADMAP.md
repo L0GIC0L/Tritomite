@@ -17,11 +17,15 @@ What Tritomite could do next, in the order it is worth doing. Things move up whe
 - [x] Says at once when there is not enough free space
 - [x] Tells how quick the model is, and frees its memory with one tap
 
+## 0.4: a fair queue
+
+- [x] Shows which app a model works for and which ones wait, with a button to stop each job
+- [x] A question somebody is looking at goes ahead of work in the background
+- [x] Apps hear how much fits, and get a plain answer when a text is too long
+
 ## Next
 
-- [ ] **Room for longer texts.** A question and its answer share 4096 tokens. Tell apps how much fits, say so plainly when a text is too long, and offer more on phones with the memory for it.
-- [ ] **Who waits for what.** Show which app the model works for and how many jobs wait, with a button to stop one.
-- [ ] **Short questions first.** A question somebody is looking at goes ahead of long work in the background.
+- [ ] **Room for longer texts.** A question and its answer share 4096 tokens. Offer more on phones with the memory for it, once that has been tried on one.
 - [ ] **Answers in a fixed form.** Apps that need a list or a table get exactly that, instead of reading it out of free text.
 
 ## Later

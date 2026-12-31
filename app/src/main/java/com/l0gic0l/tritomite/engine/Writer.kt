@@ -19,6 +19,11 @@ import kotlinx.coroutines.withContext
 /** What to write. [history] has what was asked and answered before, in turn. */
 data class Wish(val system: String, val prompt: String, val history: List<Pair<String, String>> = emptyList(), val temperature: Double = 0.1, val most: Int? = null)
 
+/** How many tokens a question and its answer have together. */
+const val ROOM = 4096
+/** What an app hears whose question leaves no room for an answer. */
+const val TOO_LONG = "This is too long for the model. Try it with a shorter text."
+
 /** Runs a model that writes. One thing at a time; who calls sees to that. */
 interface Writer {
     /** Loads [model], unless it is loaded already, and says what it runs on. */
@@ -42,7 +47,7 @@ class LiteRtWriter(private val cache: File) : Writer {
         var last: Throwable? = null
         for ((name, backend) in listOfNotNull(if (gpu) "GPU" to { Backend.GPU() } else null, "CPU" to { Backend.CPU() })) {
             try {
-                engine = Engine(EngineConfig(modelPath = model.path, backend = backend(), maxNumTokens = 4096, cacheDir = cache.path)).also { it.initialize() }
+                engine = Engine(EngineConfig(modelPath = model.path, backend = backend(), maxNumTokens = ROOM, cacheDir = cache.path)).also { it.initialize() }
                 loaded = key
                 on = name
                 return@withContext name
@@ -73,6 +78,8 @@ class LiteRtWriter(private val cache: File) : Writer {
             // Or the model would go on behind everyone's back.
             runCatching { talk.cancelProcess() }
             throw c
+        } catch (t: Throwable) {
+            throw if (Regex("(?i)too long|exceed|(max\\w*|limit)\\W.*tokens?|tokens?\\W.*(max|limit)").containsMatchIn(t.message.orEmpty())) Trouble(TOO_LONG, t) else t
         } finally {
             talk.close()
         }

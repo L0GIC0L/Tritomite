@@ -45,6 +45,8 @@ class Tritomite(private val context: Context, private val linger: Long = 120_000
     data class State(
         val here: Boolean = false, val version: Int = 0, val parts: Set<String> = emptySet(), val model: String? = null,
         val runsOn: String? = null, val loading: Boolean = false,
+        /** How many tokens a question and its answer have together. */
+        val room: Int = 4096,
     ) {
         /** Whether it can write. */
         val writes: Boolean get() = Jobs.PART_TEXT in parts || Jobs.PART_TEXT_LARGE in parts || Jobs.PART_OWN_TEXT in parts
@@ -100,7 +102,7 @@ class Tritomite(private val context: Context, private val linger: Long = 120_000
 
     private fun remembered(): State = if (!installed) State() else State(true, kept.getInt(Jobs.VERSION_KEY, 0), kept.getStringSet(Jobs.READY, null).orEmpty().toSet(), kept.getString(Jobs.MODEL, null))
 
-    private fun read(b: Bundle) = State(true, b.getInt(Jobs.VERSION_KEY), b.getStringArray(Jobs.READY).orEmpty().toSet(), b.getString(Jobs.MODEL), b.getString(Jobs.RUNS_ON), b.getBoolean(Jobs.LOADING))
+    private fun read(b: Bundle) = State(true, b.getInt(Jobs.VERSION_KEY), b.getStringArray(Jobs.READY).orEmpty().toSet(), b.getString(Jobs.MODEL), b.getString(Jobs.RUNS_ON), b.getBoolean(Jobs.LOADING), b.getInt(Jobs.ROOM, 4096))
 
     /**
      * Has Tritomite do a job of [Jobs]. [input] writes what it needs, and [output] reads what it makes, each on a thread of its

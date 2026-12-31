@@ -50,6 +50,8 @@ What comes next is in the [roadmap](ROADMAP.md).
   another and lets go of the memory a few minutes after the last, or as soon as no app is connected.
 - **Only apps signed with the same key get in.** The service looks at the signature of the caller at each call.
 - **A model that an app already has can be handed over** with `give`, so that nobody downloads it twice.
+- **Say what can wait.** `Jobs.LATER` marks work in the background, and it lets questions that somebody waits for go ahead.
+- **There is an end to it.** `state.room` tells how many tokens a question and its answer have together.
 - The ids of jobs and parts never change. New ones raise `Jobs.VERSION`, and an older Tritomite answers that it needs an update.
 
 ## Building

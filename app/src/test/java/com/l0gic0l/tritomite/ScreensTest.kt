@@ -89,6 +89,21 @@ class ScreensTest {
         shot("apps")
     }
 
+    @Test fun appsAtWork() {
+        start(false, Part.TEXT); tab("Apps")
+        val answers = List(2) { object : com.l0gic0l.tritomite.client.IAnswer.Stub() { override fun piece(text: String) {}; override fun far(done: Long, total: Long) {}; override fun done(result: android.os.Bundle?) {}; override fun failed(why: String) {} } }
+        val wish = android.os.Bundle().apply { putString(Jobs.PROMPT, "wait") }
+        app.desk.begin(app.packageName, Jobs.WRITE, wish, null, null, answers[0])
+        compose.waitUntil(5_000) { app.desk.tasks.value.any { it.going } }
+        app.desk.begin("com.l0gic0l.larder", Jobs.WRITE, wish, null, null, answers[1])
+        compose.onNodeWithText("Waits for the model that writes").assertExists()
+        shot("apps_at_work")
+        compose.onNodeWithContentDescription("Stop the job of Larder").performClick()
+        compose.waitUntil(5_000) { app.desk.tasks.value.size == 1 }
+        app.desk.stop(answers[0])
+        compose.waitUntil(5_000) { app.desk.tasks.value.isEmpty() }
+    }
+
     @Test fun settings() { start(); tab("Settings"); shot("settings") }
     @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfolded() { start(false, Part.TEXT, Part.SPEECH); shot("wide_models") }
     @Test @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.5f) fun smallPhoneLargeLetters() { start(false, Part.SPEECH); shot("small_large_letters") }
