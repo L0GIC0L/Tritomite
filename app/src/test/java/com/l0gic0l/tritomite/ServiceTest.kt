@@ -18,6 +18,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,19 @@ class ServiceTest {
         assertEquals(2, app.guests.all.value.single().writing)
     }
 
+    @Test fun looksAtAPictureAndKeepsToAForm() = talk {
+        app.put(Part.TEXT)
+        assertTrue(line.refresh().looks)
+        val picture = ByteArray(300_000) { (it % 251).toByte() }
+        assertEquals("what ", line.work(Jobs.LOOK, ask("what").apply { putString(Jobs.FORM, "{}") }, { it.write(picture) }).getString(Jobs.TEXT))
+        assertArrayEquals(picture, app.parrot.wish!!.picture)
+        assertEquals("{}", app.parrot.wish!!.form); assertTrue(app.parrot.sees)
+        line.work(Jobs.WRITE, ask("x"))
+        assertEquals(null, app.parrot.wish!!.picture); assertEquals(null, app.parrot.wish!!.form); assertFalse(app.parrot.sees)
+        assertTrue("no picture" in trouble { line.work(Jobs.LOOK, ask("x"), { }) })
+        val large = trouble { line.work(Jobs.LOOK, ask("x"), { it.write(ByteArray(Jobs.PICTURE + 1)) }) }; assertTrue(large, "too large" in large)
+    }
+
     @Test fun saysWhatIsMissing() = talk {
         assertTrue("There is no model" in trouble { line.work(Jobs.WRITE, ask("x")) })
         assertTrue("Sound finder is missing" in trouble { line.work(Jobs.SOUNDS, input = { it.write(ByteArray(64)) }) })
@@ -160,6 +174,12 @@ class ServiceTest {
 private class Between(private val door: ITritomite) : ITritomite.Stub() {
     private fun Bundle.sent(): Bundle { val p = Parcel.obtain(); try { p.writeBundle(this); p.setDataPosition(0); return p.readBundle(null)!! } finally { p.recycle() } }
     override fun state(): Bundle = door.state().sent()
-    override fun work(job: String, settings: Bundle, input: ParcelFileDescriptor?, output: ParcelFileDescriptor?, answer: IAnswer) = door.work(job, settings.sent(), input?.dup(), output?.dup(), answer)
+    override fun work(job: String, settings: Bundle, input: ParcelFileDescriptor?, output: ParcelFileDescriptor?, answer: IAnswer) {
+        val from = input?.dup()
+        val to = output?.dup()
+        if (job != Jobs.LOOK) return door.work(job, settings.sent(), from, to, answer)
+        // Robolectric's pipes are files, which end where nothing has been written yet instead of waiting for more.
+        thread { var had = -1L; while (from!!.statSize != had) { had = from.statSize; Thread.sleep(300) }; door.work(job, settings.sent(), from, to, answer) }
+    }
     override fun stop(answer: IAnswer) = door.stop(answer)
 }

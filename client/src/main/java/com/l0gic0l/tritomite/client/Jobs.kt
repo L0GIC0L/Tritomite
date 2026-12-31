@@ -3,13 +3,19 @@ package com.l0gic0l.tritomite.client
 /** The names that apps and Tritomite have to agree on. This file is the same in all of them. */
 object Jobs {
     /** Raised when apps can ask for something that an older Tritomite does not know. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     /**
      * Writes a text. Settings: [SYSTEM], [PROMPT], [HISTORY] with what was asked and answered in turn, [TEMPERATURE] and
-     * [MOST] tokens. Result: [TEXT]; until then the pieces of it. What is asked and the answer share [ROOM].
+     * [MOST] tokens, and [FORM]. Result: [TEXT]; until then the pieces of it. What is asked and the answer share [ROOM].
      */
     const val WRITE = "write"
+    /**
+     * Since 4: [WRITE] about a picture, which comes through the input as a JPEG or PNG of up to [PICTURE] bytes. A longer side of
+     * about 1000 is plenty. Not every model can; then it fails and says so.
+     */
+    const val LOOK = "look"
+    const val PICTURE = 8_000_000
     /** Hears words in one channel of floats, no more than half a minute. Settings: [PART], [RATE]. Result: [TOKENS] and [TIMES] in seconds. */
     const val WORDS = "words"
     /** Tells who speaks when in one channel of floats at 16 kHz. Result: [FROM] and [TO] in seconds, and [WHO]. */
@@ -32,6 +38,11 @@ object Jobs {
     const val HISTORY = "history"
     const val TEMPERATURE = "temperature"
     const val MOST = "most"
+    /**
+     * Since 4: a JSON schema that the answer has to fit. Ask for JSON in the prompt as well, and read the answer with care: an
+     * older Tritomite takes no notice, some models can't be held to it, and [MOST] can end it in the middle.
+     */
+    const val FORM = "form"
     const val TEXT = "text"
     const val PART = "part"
     const val RATE = "rate"

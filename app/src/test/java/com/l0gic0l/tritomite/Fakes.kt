@@ -20,8 +20,9 @@ class Parrot : Writer {
     var stopped = 0
     var closed = 0
     var wish: Wish? = null
+    var sees = false
     private var model: File? = null
-    override suspend fun load(model: File, gpu: Boolean): String { if (this.model != model) loads++; this.model = model; return if (gpu) "GPU" else "CPU" }
+    override suspend fun load(model: File, gpu: Boolean, sees: Boolean): String { this.sees = sees; if (this.model != model) loads++; this.model = model; return if (gpu) "GPU" else "CPU" }
     override suspend fun write(wish: Wish, onPiece: (String) -> Unit) {
         this.wish = wish
         for (w in wish.prompt.split(' ')) when (w) {

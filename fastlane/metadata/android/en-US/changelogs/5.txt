@@ -1,0 +1,2 @@
+- Apps can ask about a picture, for example what a label says
+- Apps can ask for answers in a fixed form, so that lists come out right more often
