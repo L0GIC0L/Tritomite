@@ -1,0 +1,7 @@
+The first version: one place for the AI models of all your apps.
+
+- A model that writes, Gemma 4 E2B or one of your own, for Larder 1.3 and later
+- Models that write down speech, tell speakers apart, notice sounds and take voices out, for apps to come
+- Each model is on the phone once, and apps hand over the ones they already have
+- Shows which apps use it, and lets you try the model out
+- Works offline; only downloads use the internet
