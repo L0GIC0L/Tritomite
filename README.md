@@ -41,6 +41,8 @@ if (tritomite.refresh().writes) {
 } else startActivity(tritomite.opening(Jobs.PART_TEXT) ?: tritomite.getting())
 ```
 
+What comes next is in the [roadmap](ROADMAP.md).
+
 `Jobs.kt` lists the jobs with their settings and results. What an app has to know:
 
 - **Tritomite may not be there.** Every app has to work without it, with less.

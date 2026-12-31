@@ -2,6 +2,7 @@ package com.l0gic0l.tritomite.store
 
 import android.app.DownloadManager
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
@@ -24,10 +25,13 @@ import kotlinx.coroutines.withContext
 sealed interface Status {
     data object Missing : Status
     /** On its way. [total] is 0 when nobody knows it. */
-    data class Coming(val done: Long, val total: Long, val step: Step) : Status
+    data class Coming(val done: Long, val total: Long, val step: Step, val wait: Wait? = null) : Status
     data class Failed(val why: String) : Status
     data object Ready : Status
 }
+
+/** What a download waits for. */
+enum class Wait(val label: String) { WIFI("Waiting for Wi-Fi"), NETWORK("Waiting for the internet") }
 
 enum class Step(val label: String) { DOWNLOAD("Downloading"), UNPACK("Unpacking"), COPY("Copying") }
 
@@ -38,7 +42,10 @@ enum class Step(val label: String) { DOWNLOAD("Downloading"), UNPACK("Unpacking"
  * Whatever comes is written into a folder beside the real one, which takes its place once it is whole. So a part whose folder
  * is there can be used.
  */
-class Store(private val context: Context, private val scope: CoroutineScope, private val root: File = File(context.getExternalFilesDir(null) ?: context.filesDir, "parts")) {
+class Store(
+    private val context: Context, private val scope: CoroutineScope, private val root: File = File(context.getExternalFilesDir(null) ?: context.filesDir, "parts"),
+    private val free: () -> Long = { root.apply { mkdirs() }.usableSpace },
+) {
     private val dm = context.getSystemService(DownloadManager::class.java)
     /** The number that DownloadManager gave to each part on its way. */
     private val numbers = context.getSharedPreferences("downloads", Context.MODE_PRIVATE)
@@ -68,16 +75,20 @@ class Store(private val context: Context, private val scope: CoroutineScope, pri
 
     private fun tell(p: Part, s: Status) = now.update { it + (p to s) }
 
-    suspend fun fetch(p: Part) = lock.withLock {
+    /** Downloads [p]. With [wifi] it waits until the phone is on a network that costs nothing. */
+    suspend fun fetch(p: Part, wifi: Boolean = false) = lock.withLock {
         if (p.url == null || now.value[p].let { it is Status.Coming || it == Status.Ready }) return@withLock
         withContext(Dispatchers.IO) {
             root.mkdirs()
             parcel(p).delete()
+            // Said now, and not after an hour of downloading. What comes packed is there twice for a while.
+            val needed = p.bytes * (if (p.packed) 2 else 1) + 50_000_000
+            if (free() < needed) { tell(p, Status.Failed("It needs ${size(needed)} of free space, and this phone has ${size(free())}")); return@withContext }
             try {
                 val request = DownloadManager.Request(Uri.parse(p.url)).setTitle("Tritomite: ${p.label}").setDescription("A model for your apps")
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE).setAllowedOverMetered(true).setRequiresCharging(false)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE).setAllowedOverMetered(!wifi).setRequiresCharging(false)
                     .setDestinationUri(Uri.fromFile(parcel(p)))
-                numbers.edit().putLong(p.id, dm.enqueue(request)).apply()
+                numbers.edit().putLong(p.id, dm.enqueue(request)).putBoolean("${p.id}.wifi", wifi).apply()
                 tell(p, Status.Coming(0, p.bytes, Step.DOWNLOAD))
             } catch (e: IllegalArgumentException) {
                 // DownloadManager is switched off on this phone.
@@ -127,9 +138,21 @@ class Store(private val context: Context, private val scope: CoroutineScope, pri
                 DownloadManager.ERROR_INSUFFICIENT_SPACE -> "There is not enough free space on this phone"
                 else -> "The download failed (code $why). Try again."
             })
-            else -> Status.Coming(long(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR), long(DownloadManager.COLUMN_TOTAL_SIZE_BYTES).takeIf { it > 0 } ?: p.bytes, Step.DOWNLOAD)
+            else -> Status.Coming(
+                long(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR), long(DownloadManager.COLUMN_TOTAL_SIZE_BYTES).takeIf { it > 0 } ?: p.bytes, Step.DOWNLOAD,
+                if (int(DownloadManager.COLUMN_STATUS) == DownloadManager.STATUS_RUNNING) null else waits(p),
+            )
         }
     }
+
+    /** Why a download stands still. DownloadManager only says that it does. */
+    private fun waits(p: Part): Wait? {
+        val net = context.getSystemService(ConnectivityManager::class.java)
+        return if (net.activeNetwork == null) Wait.NETWORK else if (numbers.getBoolean("${p.id}.wifi", false) && net.isActiveNetworkMetered) Wait.WIFI else null
+    }
+
+    /** Waits for what [settle] has begun to put in its place. */
+    suspend fun arrived() = lock.withLock { busy.values.toList() }.forEach { it.join() }
 
     /** Makes a part of what DownloadManager has brought. */
     private suspend fun arrive(p: Part, number: Long) = bring(p) { draft ->
@@ -176,7 +199,7 @@ class Store(private val context: Context, private val scope: CoroutineScope, pri
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            tell(p, Status.Failed(when { e is Trouble -> e.message!!; root.usableSpace < 50_000_000 -> "There is not enough free space on this phone"; else -> "It could not be saved: ${e.message}" }))
+            tell(p, Status.Failed(when { e is Trouble -> e.message!!; free() < 50_000_000 -> "There is not enough free space on this phone"; else -> "It could not be saved: ${e.message}" }))
         } finally {
             draft.deleteRecursively()
         }
@@ -215,7 +238,7 @@ class Store(private val context: Context, private val scope: CoroutineScope, pri
     /** Why the last file was not taken, while there is still an older one. */
     val refused = MutableStateFlow<String?>(null)
 
-    private fun room(bytes: Long) { if (root.apply { mkdirs() }.usableSpace < bytes + 50_000_000) throw Trouble("There is not enough free space on this phone") }
+    private fun room(bytes: Long) { if (free() < bytes + 50_000_000) throw Trouble("There is not enough free space on this phone") }
 
     /**
      * Takes the file [name] of [p], which an app has had for itself, out of [from]. The files of a part may come one by one;

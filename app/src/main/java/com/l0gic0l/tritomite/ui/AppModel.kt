@@ -2,6 +2,7 @@ package com.l0gic0l.tritomite.ui
 
 import android.app.ActivityManager
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.l0gic0l.tritomite.TritomiteApp
@@ -9,6 +10,7 @@ import com.l0gic0l.tritomite.data.UiPrefs
 import com.l0gic0l.tritomite.engine.Wish
 import com.l0gic0l.tritomite.store.Part
 import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +20,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** A question to the model, to see that it works. */
-data class Trial(val answer: String = "", val going: Boolean = false, val trouble: String? = null)
+data class Trial(val answer: String = "", val going: Boolean = false, val trouble: String? = null, val pace: String? = null)
+
+/** How quick an answer was, in words: [first] and [whole] are the ms until its first piece and its end. */
+internal fun pace(answer: String, first: Long, whole: Long): String? {
+    val words = answer.split(Regex("\\s+")).count { it.isNotBlank() }
+    val writing = (whole - first) / 1000.0
+    val began = "Began after ${String.format(Locale.getDefault(), "%.1f", first / 1000.0)} s"
+    return if (words == 0) null else if (words < 5 || writing < 0.2) began else "$began, then ${String.format(Locale.getDefault(), "%.0f", words / writing)} words a second"
+}
 
 class AppModel(private val app: TritomiteApp) : ViewModel() {
     val prefs get() = app.prefs
@@ -49,7 +59,11 @@ class AppModel(private val app: TritomiteApp) : ViewModel() {
     /** Follows the downloads while the app is in sight. */
     fun look(): Job = viewModelScope.launch { while (true) { app.store.settle(); delay(700) } }
 
-    fun fetch(parts: List<Part>) = app.scope.launch { parts.forEach { app.store.fetch(it) } }
+    fun fetch(parts: List<Part>) = app.scope.launch { parts.forEach { app.store.fetch(it, wifi = prefs.value.wifiOnly) } }
+    /** Over mobile data after all. */
+    fun fetchNow(p: Part) = app.scope.launch { app.store.stop(p); app.store.fetch(p) }
+    /** Takes the models out of the memory at once. */
+    fun letGo() { app.scope.launch { app.desk.close() } }
     fun stop(p: Part) = app.scope.launch { app.store.stop(p) }
     fun import(uri: Uri) = app.scope.launch { app.store.refused.value = null; app.store.import(uri) }
     fun use(p: Part) = change { copy(writer = p.id) }
@@ -60,9 +74,11 @@ class AppModel(private val app: TritomiteApp) : ViewModel() {
         if (question.isBlank() || trying?.isActive == true) return
         tried.value = Trial(going = true)
         trying = viewModelScope.launch {
+            val began = SystemClock.elapsedRealtime()
+            var first = -1L
             try {
-                app.desk.write(Wish("Answer in one or two short sentences.", question.trim(), most = 200)) { piece -> tried.update { it?.copy(answer = it.answer + piece) } }
-                tried.update { it?.copy(going = false) }
+                app.desk.write(Wish("Answer in one or two short sentences.", question.trim(), most = 200)) { piece -> if (first < 0) first = SystemClock.elapsedRealtime() - began; tried.update { it?.copy(answer = it.answer + piece) } }
+                tried.update { it?.copy(going = false, pace = pace(it.answer, first, SystemClock.elapsedRealtime() - began)) }
             } catch (e: IOException) {
                 tried.update { it?.copy(going = false, trouble = e.message) }
             } finally {

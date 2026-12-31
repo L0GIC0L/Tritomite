@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -94,6 +95,10 @@ fun SettingsScreen(app: AppModel) {
             Section(
                 "Writing", -40f,
                 { SwitchRow("Use the graphics chip", "Can be faster, but the first start may take minutes. Where it fails, the processor takes over.", Icons.Rounded.Memory, p.gpu) { set(p.copy(gpu = it)) } },
+            )
+            Section(
+                "Downloads", 200f,
+                { SwitchRow("Only on Wi-Fi", "Models are large. On mobile data they wait, and you can still let one through.", Icons.Rounded.Wifi, p.wifiOnly) { set(p.copy(wifiOnly = it)) } },
             )
             Section(
                 "Color", 0f,

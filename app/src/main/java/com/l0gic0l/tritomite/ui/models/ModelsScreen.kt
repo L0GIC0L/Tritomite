@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.l0gic0l.tritomite.store.Part
 import com.l0gic0l.tritomite.store.Status
 import com.l0gic0l.tritomite.store.Trade
+import com.l0gic0l.tritomite.store.Wait
 import com.l0gic0l.tritomite.ui.AppModel
 import com.l0gic0l.tritomite.ui.components.PageScaffold
 import com.l0gic0l.tritomite.ui.components.barRoom
@@ -79,7 +82,6 @@ import com.l0gic0l.tritomite.ui.expressive.arriving
 import com.l0gic0l.tritomite.ui.theme.Tint
 import com.l0gic0l.tritomite.ui.theme.corner
 import com.l0gic0l.tritomite.ui.theme.tint
-import java.util.Locale
 
 /** The turn round the color wheel that sets the two kinds of work apart. */
 internal val Trade.turn: Float get() = if (this == Trade.WRITING) 0f else -60f
@@ -99,7 +101,7 @@ private val Part.icon: ImageVector
 
 private val badges = listOf(Badge.COOKIE, Badge.GEM, Badge.SUNNY, Badge.CLOVER, Badge.FLOWER, Badge.PUFFY)
 
-internal fun bytes(n: Long): String = if (n >= 1_000_000_000) String.format(Locale.getDefault(), "%.1f GB", n / 1e9) else "${(n + 500_000) / 1_000_000} MB"
+internal fun bytes(n: Long): String = com.l0gic0l.tritomite.store.size(n)
 
 /** What a phone sold with 12 GB says it has: a part of it belongs to the system. */
 private const val ENOUGH = 10_500_000_000
@@ -180,7 +182,7 @@ private fun PartCard(app: AppModel, p: Part, status: Status, index: Int) {
             val trouble = (status as? Status.Failed)?.why ?: refused.takeIf { p == Part.OWN_TEXT }
             if (trouble != null) Text(trouble, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.error)
             when {
-                status is Status.Coming -> Coming(status, c) { app.stop(p) }
+                status is Status.Coming -> Coming(status, c, { app.fetchNow(p) }) { app.stop(p) }
                 ready -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (p.trade == Trade.WRITING && !inUse) FilledTonalButton({ app.use(p) }, modifier = Modifier.padding(top = 10.dp), shapes = ButtonDefaults.shapes()) { Text("Use this one") }
                     if (p == Part.OWN_TEXT) FilledTonalButton({ pick.launch(arrayOf("*/*")) }, modifier = Modifier.padding(top = 10.dp), shapes = ButtonDefaults.shapes()) { Text("Replace") }
@@ -206,12 +208,15 @@ private fun Get(text: String, icon: ImageVector, c: Tint, onClick: () -> Unit) =
 }
 
 @Composable
-private fun Coming(s: Status.Coming, c: Tint, onStop: () -> Unit) {
-    if (s.total > 0) LinearWavyProgressIndicator({ (s.done.toFloat() / s.total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(top = 14.dp), color = c.strong, trackColor = c.container)
+private fun Coming(s: Status.Coming, c: Tint, onAnyway: () -> Unit, onStop: () -> Unit) {
+    if (s.wait != null) Spacer(Modifier.height(8.dp))
+    else if (s.total > 0) LinearWavyProgressIndicator({ (s.done.toFloat() / s.total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(top = 14.dp), color = c.strong, trackColor = c.container)
     else LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 14.dp), color = c.strong, trackColor = c.container)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val far = when { s.total > 0 -> "${s.step.label}, ${bytes(s.done)} of ${bytes(s.total)}"; s.done > 0 -> "${s.step.label}, ${bytes(s.done)} so far"; else -> s.step.label }
+        val far = s.wait?.label ?: when { s.total > 0 -> "${s.step.label}, ${bytes(s.done)} of ${bytes(s.total)}"; s.done > 0 -> "${s.step.label}, ${bytes(s.done)} so far"; else -> s.step.label }
         Text(far, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // It begins anew, so only while there is nothing to lose.
+        if (s.wait == Wait.WIFI && s.done == 0L) TextButton(onAnyway, shapes = ButtonDefaults.shapes()) { Text("Use mobile data") }
         TextButton(onStop, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
     }
 }
@@ -237,6 +242,7 @@ private fun TrialCard(app: AppModel, index: Int) {
                     )
                 }
                 if (going) LoadingIndicator(Modifier.size(40.dp), color = c.strong)
+                else if (doing.runsOn != null && !doing.writing) TextButton(app::letGo, shapes = ButtonDefaults.shapes()) { Text("Free memory") }
             }
             OutlinedTextField(
                 question, { question = it }, Modifier.fillMaxWidth().padding(top = 12.dp), label = { Text("Ask something") }, shape = corner(20.dp),
@@ -245,6 +251,7 @@ private fun TrialCard(app: AppModel, index: Int) {
             )
             trial?.let { t ->
                 if (t.answer.isNotBlank()) Text(t.answer.trim(), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                t.pace?.let { Text(it, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (t.trouble != null) Text(t.trouble, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
         }

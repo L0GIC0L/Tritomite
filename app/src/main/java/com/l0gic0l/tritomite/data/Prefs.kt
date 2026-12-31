@@ -59,6 +59,8 @@ data class UiPrefs(
     val writer: String = "",
     /** Loads the writing model onto the graphics chip. */
     val gpu: Boolean = false,
+    /** Models wait for a network that costs nothing. */
+    val wifiOnly: Boolean = true,
 ) {
     val accentHue get() = if (accent == AccentColor.CUSTOM) customHue else accent.hueShift
 }
