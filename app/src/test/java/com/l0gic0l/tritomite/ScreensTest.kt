@@ -56,6 +56,8 @@ class ScreensTest {
         compose.onNodeWithText("Good evening").performImeAction()
         compose.waitUntil(5_000) { model.trial.value?.going == false }
         shot("models_tried")
+        compose.onNodeWithText("Free memory").performClick()
+        compose.waitUntil(5_000) { app.parrot.closed == 1 }
         compose.onNodeWithContentDescription("Delete Gemma 4 E2B").performClick()
         compose.onNodeWithText("Delete Gemma 4 E2B?").assertExists()
     }

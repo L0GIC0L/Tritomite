@@ -1,0 +1,4 @@
+- Models wait for Wi-Fi before they download. One can still go over mobile data, and Settings turns the waiting off
+- A finished download is ready for your apps without opening Tritomite
+- Says at once when there is not enough free space for a model
+- "Try it out" tells how quick the model is, and "Free memory" lets go of it at once

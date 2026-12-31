@@ -6,6 +6,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
+import java.util.Locale
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 
@@ -63,5 +64,8 @@ internal fun hash(file: File): String {
 }
 
 private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
+
+/** A size in words for people. */
+internal fun size(n: Long): String = if (n >= 1_000_000_000) String.format(Locale.getDefault(), "%.1f GB", n / 1e9) else "${(n + 500_000) / 1_000_000} MB"
 
 internal const val DAMAGED = "The download was damaged. Try again."

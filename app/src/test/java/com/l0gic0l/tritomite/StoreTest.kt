@@ -86,6 +86,41 @@ class StoreTest {
         assertEquals(Status.Missing, status(Part.TEXT))
     }
 
+    /** Nobody opens Tritomite after the download, and the model is there all the same. */
+    @Test fun aDownloadThatEndsWhileNobodyLooks() = talk {
+        download(Part.TEXT, DownloadManager.STATUS_SUCCESSFUL, Part.TEXT.bytes)
+        com.l0gic0l.tritomite.store.Arrivals().onReceive(app, android.content.Intent(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
+        store.status.first { it[Part.TEXT] == Status.Ready }
+    }
+
+    @Test fun waitsForWifi() = talk {
+        val net = shadowOf(app.getSystemService(android.net.ConnectivityManager::class.java))
+        net.setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_MOBILE, 0, true, android.net.NetworkInfo.State.CONNECTED))
+        store.fetch(Part.TEXT, wifi = true)
+        val request = shadowOf(dm.getRequest(dm.requestCount - 1L)) as ShadowDownloadManager.ShadowRequest
+        assertFalse(request.allowedOverMetered)
+        request.status = DownloadManager.STATUS_PENDING
+        store.settle()
+        assertEquals(com.l0gic0l.tritomite.store.Wait.WIFI, (status(Part.TEXT) as Status.Coming).wait)
+        request.status = DownloadManager.STATUS_RUNNING
+        store.settle()
+        assertEquals(null, (status(Part.TEXT) as Status.Coming).wait)
+    }
+
+    @Test fun saysAtOnceThatThereIsNoSpace() = talk {
+        val full = com.l0gic0l.tritomite.store.Store(app, app.scope, File(app.cacheDir, "full"), free = { 1_100_000_000 })
+        full.fetch(Part.TEXT)
+        assertEquals("It needs 2.6 GB of free space, and this phone has 1.1 GB", (full.status.value.getValue(Part.TEXT) as Status.Failed).why)
+        full.fetch(Part.SPEECH)
+        assertTrue(full.status.value.getValue(Part.SPEECH) is Status.Coming)
+    }
+
+    @Test fun tellsHowQuickAnAnswerWas() {
+        assertEquals("Began after 2.0 s, then 10 words a second", com.l0gic0l.tritomite.ui.pace("one ".repeat(30), 2_000, 5_000))
+        assertEquals("Began after 2.0 s", com.l0gic0l.tritomite.ui.pace("Yes.", 2_000, 2_001))
+        assertEquals(null, com.l0gic0l.tritomite.ui.pace(" ", -1, 10))
+    }
+
     @Test fun unpacksOnlyWhatIsNeeded() {
         val packed = File(app.cacheDir, "a.tar.bz2")
         TarArchiveOutputStream(BZip2CompressorOutputStream(packed.outputStream())).use { tar ->
