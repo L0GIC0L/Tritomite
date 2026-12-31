@@ -1,0 +1,3 @@
+- Apps shows which app a model works for, and which ones wait, with a button to stop each job
+- What somebody is waiting for goes ahead of work in the background, for apps that say which is which
+- A text that is too long for the model says so

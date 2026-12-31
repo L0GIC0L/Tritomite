@@ -237,7 +237,7 @@ private fun TrialCard(app: AppModel, index: Int) {
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text("Try it out", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        when { doing.loading -> "Loading the model"; doing.runsOn != null -> "In memory, on the ${doing.runsOn}"; else -> "Loads with the first question" },
+                        when { trial?.let { it.going && it.waits } == true && doing.writing -> "Waits for the job of an app"; doing.loading -> "Loading the model"; doing.runsOn != null -> "In memory, on the ${doing.runsOn}"; else -> "Loads with the first question" },
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
