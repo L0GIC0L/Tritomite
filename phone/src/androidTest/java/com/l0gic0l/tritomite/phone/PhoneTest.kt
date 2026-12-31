@@ -84,8 +84,8 @@ class PhoneTest {
 
     @Test fun f_takesVoicesOut() = talk {
         give(Jobs.PART_VOICES, "vocals.int8.onnx", "accompaniment.int8.onnx")
-        // The speech, in two channels. What is left of it has to be much quieter.
-        val one = wave("speech.wav")
+        // Two seconds of the speech, as an emulator takes minutes for more, in two channels. What is left of it has to be much quieter.
+        val one = wave("speech.wav").let { it.copyOf(minOf(it.size, 16_000 * 2 * 2)) }
         val two = ByteBuffer.allocate(one.size * 2).order(ByteOrder.LITTLE_ENDIAN).also { to -> val s = ByteBuffer.wrap(one).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(); while (s.hasRemaining()) s.get().let { to.putShort(it); to.putShort(it) } }.array()
         val back = ByteArray(two.size)
         var far = 0L

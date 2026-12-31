@@ -150,6 +150,20 @@ class Tritomite(private val context: Context, private val linger: Long = 120_000
         work(Jobs.GIVE, Bundle().apply { putString(Jobs.PART, part); putString(Jobs.FILE, name); putLong(Jobs.SIZE, size); putString(Jobs.NAME, label) }, { to -> file.inputStream().use { it.copyTo(to, 1 shl 18) } }, onFar = onFar)
     }
 
+    /**
+     * Hands over all [files] of [part] that this app has had for itself, unless Tritomite has them already, and then deletes them
+     * here. They stay where they are if that fails.
+     */
+    suspend fun move(part: String, files: List<File>, label: String? = null, onFar: (Long, Long) -> Unit = { _, _ -> }) {
+        if (part !in refresh().parts) {
+            val total = files.sumOf { it.length() }
+            var before = 0L
+            for (f in files) { give(part, f, label = label) { n, _ -> onFar(before + n, total) }; before += f.length() }
+            if (part !in refresh().parts) throw TritomiteTrouble("Tritomite could not take the model")
+        }
+        withContext(Dispatchers.IO) { files.forEach { it.delete() } }
+    }
+
     /** Lets go of Tritomite at once, so that it can give its memory back. Jobs that run go on. */
     suspend fun rest() = lock.withLock { if (users == 0) drop() }
 
