@@ -36,7 +36,7 @@ class ScreensTest {
     private lateinit var model: AppModel
 
     private fun start(dark: Boolean = false, vararg parts: Part) {
-        parts.forEach { app.put(it, if (it == Part.TEXT) it.bytes else 40_000_000) }
+        parts.forEach { app.put(it, if (it.trade == Trade.WRITING) it.bytes else 40_000_000) }
         app.change { UiPrefs(dynamicColor = false, reduceMotion = true, theme = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) }
         model = AppModel(app)
         compose.setContent { Shell(model) }
@@ -58,6 +58,14 @@ class ScreensTest {
         shot("models_tried")
         compose.onNodeWithContentDescription("Delete Gemma 4 E2B").performClick()
         compose.onNodeWithText("Delete Gemma 4 E2B?").assertExists()
+    }
+
+    @Test fun larger() {
+        start(false, Part.TEXT, Part.TEXT_LARGE)
+        compose.onNodeWithText("Use this one").assertExists()
+        shot("models_larger")
+        compose.onNodeWithText("Use this one").performClick()
+        compose.waitUntil(5_000) { model.writing() == Part.TEXT }
     }
 
     /** Kowalski sends somebody here for all it can use. */

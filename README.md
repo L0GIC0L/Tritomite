@@ -6,7 +6,7 @@ Compose and Material 3 Expressive, in the look of [Classy Calc](https://github.c
 [Squall](https://github.com/L0GIC0L/material-radar).
 
 <p align="center">
-  <img src="docs/pictures/models.webp" width="24%" alt="The list of models, with Gemma 4 E2B in use">
+  <img src="docs/pictures/models.webp" width="24%" alt="The list of models, with both sizes of Gemma 4">
   <img src="docs/pictures/models_asked_dark.webp" width="24%" alt="An app has asked for two models, in the dark theme">
   <img src="docs/pictures/apps.webp" width="24%" alt="The apps that have used Tritomite">
 </p>
@@ -19,6 +19,7 @@ Compose and Material 3 Expressive, in the look of [Classy Calc](https://github.c
 | Job | Model | Download |
 | --- | --- | --- |
 | Write and answer | Gemma 4 E2B on LiteRT-LM, or a `.litertlm` file of your own | 2.6 GB |
+| Write and answer, for phones with 12 GB of memory | Gemma 4 E4B on LiteRT-LM | 3.7 GB |
 | Write down speech | Parakeet, English | 104 MB |
 | Write down speech | Parakeet, 25 languages | 488 MB |
 | Take voices out of music | Spleeter | 49 MB |

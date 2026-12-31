@@ -47,7 +47,7 @@ class Tritomite(private val context: Context, private val linger: Long = 120_000
         val runsOn: String? = null, val loading: Boolean = false,
     ) {
         /** Whether it can write. */
-        val writes: Boolean get() = Jobs.PART_TEXT in parts || Jobs.PART_OWN_TEXT in parts
+        val writes: Boolean get() = Jobs.PART_TEXT in parts || Jobs.PART_TEXT_LARGE in parts || Jobs.PART_OWN_TEXT in parts
     }
 
     private class Link(val connection: ServiceConnection, val service: ITritomite) {
