@@ -3,7 +3,7 @@ package com.l0gic0l.tritomite.client
 /** The names that apps and Tritomite have to agree on. This file is the same in all of them. */
 object Jobs {
     /** Raised when apps can ask for something that an older Tritomite does not know. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     /**
      * Writes a text. Settings: [SYSTEM], [PROMPT], [HISTORY] with what was asked and answered in turn, [TEMPERATURE] and
@@ -55,7 +55,10 @@ object Jobs {
     const val LOADING = "loading"
 
     // The parts. Each is a model, or a few that belong together.
+    /** Also told as ready when only [PART_TEXT_LARGE] is, as apps older than that one ask for this to see whether Tritomite writes. */
     const val PART_TEXT = "text"
+    /** Since 2. */
+    const val PART_TEXT_LARGE = "text_large"
     const val PART_OWN_TEXT = "own_text"
     const val PART_SPEECH = "speech"
     const val PART_SPEECH_LARGE = "speech_large"

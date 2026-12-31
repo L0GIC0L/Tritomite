@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
@@ -86,6 +87,7 @@ internal val Trade.turn: Float get() = if (this == Trade.WRITING) 0f else -60f
 private val Part.icon: ImageVector
     get() = when (this) {
         Part.TEXT -> Icons.Rounded.EditNote
+        Part.TEXT_LARGE -> Icons.Rounded.AutoStories
         Part.OWN_TEXT -> Icons.Rounded.FileOpen
         Part.SPEECH -> Icons.Rounded.Hearing
         Part.SPEECH_LARGE -> Icons.Rounded.Translate
@@ -99,12 +101,15 @@ private val badges = listOf(Badge.COOKIE, Badge.GEM, Badge.SUNNY, Badge.CLOVER, 
 
 internal fun bytes(n: Long): String = if (n >= 1_000_000_000) String.format(Locale.getDefault(), "%.1f GB", n / 1e9) else "${(n + 500_000) / 1_000_000} MB"
 
+/** What a phone sold with 12 GB says it has: a part of it belongs to the system. */
+private const val ENOUGH = 10_500_000_000
+
 /** All models: what is here, what can come, and what is on its way. */
 @Composable
 fun ModelsScreen(app: AppModel) {
     val status by app.status.collectAsStateWithLifecycle()
     val asked by app.asked.collectAsStateWithLifecycle()
-    val missing = asked.filter { status[it] != Status.Ready }
+    val missing = asked.filter { status[it] != Status.Ready && !(it == Part.TEXT && status[Part.TEXT_LARGE] == Status.Ready) }
     val here = status.filterValues { it == Status.Ready }.keys
     val subtitle = if (here.isEmpty()) "None on this phone yet" else "${here.size} on this phone, ${bytes(here.sumOf(app::size))}, once for all apps"
     val list = rememberLazyStaggeredGridState()
@@ -171,6 +176,7 @@ private fun PartCard(app: AppModel, p: Part, status: Status, index: Int) {
                 if (ready) IconButton({ deleting = true }) { Icon(Icons.Rounded.Delete, "Delete ${p.label}", tint = scheme.onSurfaceVariant) }
             }
             Text(if (ready && p == Part.OWN_TEXT) app.name(p) else p.about, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            if (p == Part.TEXT_LARGE && !ready && app.memory in 1 until ENOUGH) Text("This phone has ${bytes(app.memory)} of memory. It may be too slow here, or stop.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.error)
             val trouble = (status as? Status.Failed)?.why ?: refused.takeIf { p == Part.OWN_TEXT }
             if (trouble != null) Text(trouble, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.error)
             when {

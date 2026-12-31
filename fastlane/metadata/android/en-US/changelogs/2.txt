@@ -1,0 +1,1 @@
+- A larger model that writes, Gemma 4 E4B, for phones with 12 GB of memory. It is used once it is here; "Use this one" goes back to the smaller

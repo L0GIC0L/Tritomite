@@ -16,6 +16,10 @@ enum class Part(val id: String, val trade: Trade, val label: String, val about: 
         // One fixed revision, not main: the file on main gets replaced by ones of another size.
         "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm", null, listOf("gemma-4-E2B-it.litertlm"),
     ),
+    TEXT_LARGE(
+        Jobs.PART_TEXT_LARGE, Trade.WRITING, "Gemma 4 E4B", "The larger one: understands more, but is slower. For phones with 12 GB of memory.", 3_659_530_240,
+        "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/28299f30ee4d43294517a4ac93abd6163412f07f/gemma-4-E4B-it.litertlm", null, listOf("gemma-4-E4B-it.litertlm"),
+    ),
     OWN_TEXT(Jobs.PART_OWN_TEXT, Trade.WRITING, "Your own model", "A .litertlm file that is already on this phone", 0, null, null, listOf("imported.litertlm")),
     SPEECH(
         Jobs.PART_SPEECH, Trade.LISTENING, "English speech", "Writes down what is said in English", 104_337_827,

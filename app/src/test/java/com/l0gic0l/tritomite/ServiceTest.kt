@@ -71,6 +71,17 @@ class ServiceTest {
         assertTrue(s.writes)
     }
 
+    /** Apps that know nothing of the larger model still notice that there is one that writes. */
+    @Test fun theLargerModelWritesForOlderApps() = talk {
+        app.put(Part.TEXT_LARGE, 3_400_000_000)
+        val s = line.refresh()
+        assertEquals(setOf("text", "text_large"), s.parts); assertEquals("Gemma 4 E4B", s.model)
+        assertEquals("hello ", line.work(Jobs.WRITE, ask("hello")).getString(Jobs.TEXT))
+        app.put(Part.TEXT); assertEquals("the larger one goes first", "Gemma 4 E4B", line.refresh().model)
+        app.change { copy(writer = Part.TEXT.id) }; assertEquals("Gemma 4 E2B", line.refresh().model)
+        line.work(Jobs.WRITE, ask("x")); assertEquals(2, app.parrot.loads)
+    }
+
     @Test fun writes() = talk {
         app.put(Part.TEXT)
         val pieces = StringBuffer()

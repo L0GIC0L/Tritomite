@@ -47,16 +47,20 @@ class Desk(
     private val pen = Mutex()
     private val ear = Mutex()
     private var closing: Job? = null
+    /** The part that was loaded last. */
+    private var loaded: Part? = null
 
     private val now = MutableStateFlow(Doing())
     val doing: StateFlow<Doing> = now.asStateFlow()
 
-    /** The part that writes: the chosen one, or else any that is there. */
-    fun writing(): Part? = listOf(Part.OWN_TEXT, Part.TEXT).filter { store.ready(it) && it in Part.possible }.let { have -> have.firstOrNull { it.id == prefs().writer } ?: have.firstOrNull() }
+    /** The part that writes: the chosen one, or else any that is there, the most able first. */
+    fun writing(): Part? = listOf(Part.OWN_TEXT, Part.TEXT_LARGE, Part.TEXT).filter { store.ready(it) && it in Part.possible }.let { have -> have.firstOrNull { it.id == prefs().writer } ?: have.firstOrNull() }
+
+    private fun ready(): Set<String> = Part.possible.filter(store::ready).map { it.id }.toSet().let { if (Jobs.PART_TEXT_LARGE in it) it + Jobs.PART_TEXT else it }
 
     fun state(): Bundle = Bundle().apply {
         putInt(Jobs.VERSION_KEY, Jobs.VERSION)
-        putStringArray(Jobs.READY, Part.possible.filter(store::ready).map { it.id }.toTypedArray())
+        putStringArray(Jobs.READY, ready().toTypedArray())
         putString(Jobs.MODEL, writing()?.let(store::name))
         putString(Jobs.RUNS_ON, now.value.runsOn)
         putBoolean(Jobs.LOADING, now.value.loading)
@@ -143,9 +147,10 @@ class Desk(
     /** Writes with the chosen model. Also for the app itself. */
     suspend fun write(wish: Wish, onPiece: (String) -> Unit) = pen.withLock {
         val part = writing() ?: throw Trouble("There is no model that writes. Get one in Tritomite.")
-        now.update { it.copy(writing = true, loading = it.runsOn == null) }
+        now.update { it.copy(writing = true, loading = it.runsOn == null || loaded != part) }
         try {
             val on = writer.load(store.file(part), prefs().gpu)
+            loaded = part
             now.update { it.copy(loading = false, runsOn = on) }
             writer.write(wish, onPiece)
         } catch (e: Throwable) {

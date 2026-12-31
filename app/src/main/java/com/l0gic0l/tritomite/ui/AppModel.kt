@@ -1,5 +1,6 @@
 package com.l0gic0l.tritomite.ui
 
+import android.app.ActivityManager
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,6 +37,9 @@ class AppModel(private val app: TritomiteApp) : ViewModel() {
 
     fun change(how: UiPrefs.() -> UiPrefs) = app.change(how)
     fun ask(parts: List<String>) { wanted.value = parts.mapNotNull(Part::of).filter { it in Part.possible } }
+
+    /** How much memory the phone has, in bytes. */
+    val memory: Long by lazy { ActivityManager.MemoryInfo().also { app.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem }
 
     fun name(p: Part) = app.store.name(p)
     fun size(p: Part) = app.store.size(p)
