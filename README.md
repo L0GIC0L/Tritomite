@@ -52,6 +52,8 @@ What comes next is in the [roadmap](ROADMAP.md).
 - **A model that an app already has can be handed over** with `give`, so that nobody downloads it twice.
 - **Say what can wait.** `Jobs.LATER` marks work in the background, and it lets questions that somebody waits for go ahead.
 - **There is an end to it.** `state.room` tells how many tokens a question and its answer have together.
+- **A picture is a job of its own.** `Jobs.LOOK` is `Jobs.WRITE` with a JPEG or PNG through the input, where `state.looks`.
+- **An answer can have a form.** `Jobs.FORM` takes a JSON schema. Read the answer with care all the same.
 - The ids of jobs and parts never change. New ones raise `Jobs.VERSION`, and an older Tritomite answers that it needs an update.
 
 ## Building

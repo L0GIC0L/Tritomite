@@ -23,14 +23,17 @@ What Tritomite could do next, in the order it is worth doing. Things move up whe
 - [x] A question somebody is looking at goes ahead of work in the background
 - [x] Apps hear how much fits, and get a plain answer when a text is too long
 
+## 0.5: pictures and forms
+
+- [x] Apps can ask about a picture, so that they can read a label or name a photo
+- [x] Apps that need a list or a table can ask for exactly that form
+
 ## Next
 
 - [ ] **Room for longer texts.** A question and its answer share 4096 tokens. Offer more on phones with the memory for it, once that has been tried on one.
-- [ ] **Answers in a fixed form.** Apps that need a list or a table get exactly that, instead of reading it out of free text.
 
 ## Later
 
-- [ ] **Pictures.** Gemma 4 can look at them. A job for that would let apps read a label or name a photo.
 - [ ] **Search by meaning.** A small model that turns text into numbers to compare, for apps with a lot of text.
 - [ ] **Newer models without a new version.** A signed list of models that Tritomite fetches, so that a better one needs no update.
 - [ ] **Reading aloud.** A voice that runs on the phone, once for all apps.
@@ -38,4 +41,5 @@ What Tritomite could do next, in the order it is worth doing. Things move up whe
 ## Open until tried on a phone
 
 - Gemma 4 E4B: whether it loads and how quick it is with 12 GB of memory
+- Pictures: how well the models read a label, and how much memory and time that takes
 - The graphics chip: on which phones it is faster than the processor

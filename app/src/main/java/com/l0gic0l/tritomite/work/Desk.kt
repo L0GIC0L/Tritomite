@@ -104,7 +104,7 @@ class Desk(
             }
         }
         synchronized(jobs) { jobs[key] = Entry(id, work) }
-        all.update { it + Task(id, guest, when (job) { Jobs.WRITE -> Trade.WRITING; Jobs.GIVE -> null; else -> Trade.LISTENING }) }
+        all.update { it + Task(id, guest, when (job) { Jobs.WRITE, Jobs.LOOK -> Trade.WRITING; Jobs.GIVE -> null; else -> Trade.LISTENING }) }
         closing?.cancel()
         // An app that has died wants no answer.
         try { key.linkToDeath({ work.cancel() }, 0) } catch (_: RemoteException) { work.cancel() }
@@ -125,11 +125,12 @@ class Desk(
         fun from(): InputStream = ParcelFileDescriptor.AutoCloseInputStream(input ?: throw Trouble("The app has sent no data"))
         fun need(vararg p: Part) = p.firstOrNull { !store.ready(it) }?.let { throw Trouble("${it.label} is missing. Get it in Tritomite.") }
         return when (job) {
-            Jobs.WRITE -> {
+            Jobs.WRITE, Jobs.LOOK -> {
+                val picture = if (job == Jobs.LOOK) runInterruptible(Dispatchers.IO) { from().use { it.picture() } } else null
                 guests.came(guest, Trade.WRITING)
                 val history = s.getStringArray(Jobs.HISTORY).orEmpty().toList().chunked(2).filter { it.size == 2 }.map { it[0] to it[1] }
                 val all = StringBuilder()
-                write(Wish(s.getString(Jobs.SYSTEM).orEmpty(), s.getString(Jobs.PROMPT).orEmpty(), history, s.getDouble(Jobs.TEMPERATURE, 0.1), s.getInt(Jobs.MOST).takeIf { it > 0 }), later, going) { all.append(it); answer.piece(it) }
+                write(Wish(s.getString(Jobs.SYSTEM).orEmpty(), s.getString(Jobs.PROMPT).orEmpty(), history, s.getDouble(Jobs.TEMPERATURE, 0.1), s.getInt(Jobs.MOST).takeIf { it > 0 }, s.getString(Jobs.FORM)?.takeIf { it.isNotBlank() }, picture), later, going) { all.append(it); answer.piece(it) }
                 Bundle().apply { putString(Jobs.TEXT, all.toString()) }
             }
             Jobs.WORDS -> listen(guest, later, going) {
@@ -172,7 +173,7 @@ class Desk(
         val part = writing() ?: throw Trouble("There is no model that writes. Get one in Tritomite.")
         now.update { it.copy(writing = true, loading = it.runsOn == null || loaded != part) }
         try {
-            val on = writer.load(store.file(part), prefs().gpu)
+            val on = writer.load(store.file(part), prefs().gpu, wish.picture != null)
             loaded = part
             now.update { it.copy(loading = false, runsOn = on) }
             writer.write(wish, onPiece)
@@ -203,6 +204,14 @@ class Desk(
     suspend fun close() {
         pen.turn { runInterruptible(Dispatchers.IO) { writer.close() }; now.update { it.copy(runsOn = null) } }
         ear.turn { runInterruptible(Dispatchers.IO) { listener.close() } }
+    }
+
+    private fun InputStream.picture(): ByteArray {
+        val all = java.io.ByteArrayOutputStream()
+        val b = ByteArray(1 shl 16)
+        while (true) { val n = read(b); if (n < 0) break; all.write(b, 0, n); if (all.size() > Jobs.PICTURE) throw Trouble("This picture is too large") }
+        if (all.size() == 0) throw Trouble("The app has sent no picture")
+        return all.toByteArray()
     }
 
     private fun InputStream.floats(): FloatArray = use { from ->
